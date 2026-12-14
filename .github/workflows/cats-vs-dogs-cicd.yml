@@ -93,6 +93,8 @@ jobs:
     name: Stage 3 - Publish image to Docker Hub
     runs-on: ubuntu-latest
     needs: [build, test]
+    # Runs where registry credentials and the cluster are available (local runner, or ENABLE_CD=true)
+    if: github.actor == 'nektos/act' || vars.ENABLE_CD == 'true'
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -120,6 +122,7 @@ jobs:
     name: Stage 4 - Deploy to Kubernetes
     runs-on: ubuntu-latest
     needs: [build, publish]
+    if: github.actor == 'nektos/act' || vars.ENABLE_CD == 'true'
     steps:
       - name: Set up kubectl
         uses: azure/setup-kubectl@v4
