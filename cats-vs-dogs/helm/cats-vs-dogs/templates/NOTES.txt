@@ -1,0 +1,5 @@
+Cats vs Dogs release "{{ .Release.Name }}" (revision {{ .Release.Revision }}) is deployed.
+  Image     : {{ .Values.image.repository }}:{{ .Values.image.tag }}
+  Replicas  : {{ .Values.replicaCount }}
+  Log level : {{ .Values.config.logLevel }}
+  Service   : {{ .Release.Name }}-svc (NodePort {{ .Values.service.nodePort }})

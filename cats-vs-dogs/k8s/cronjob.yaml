@@ -1,0 +1,46 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: cats-vs-dogs-cleanup
+  namespace: default
+  labels:
+    app: cats-vs-dogs
+    task: cleanup
+spec:
+  schedule: "0 2 * * *"
+  jobTemplate:
+    spec:
+      template:
+        metadata:
+          labels:
+            app: cats-vs-dogs
+            task: cleanup
+        spec:
+          restartPolicy: OnFailure
+          containers:
+            - name: cleanup
+              image: busybox:1.35
+              command:
+                - /bin/sh
+                - -c
+                - |
+                  echo "=== Cats vs Dogs Scheduled Cleanup Task ==="
+                  echo "Start time: $(date)"
+                  echo "Performing daily data cleanup..."
+                  echo "  - Removing expired session tokens..."
+                  sleep 2
+                  echo "  - Archiving old vote logs..."
+                  sleep 2
+                  echo "  - Compacting vote database..."
+                  sleep 1
+                  echo "  - Sending cleanup report..."
+                  echo "Cleanup completed successfully at: $(date)"
+              resources:
+                requests:
+                  cpu: "50m"
+                  memory: "32Mi"
+                limits:
+                  cpu: "100m"
+                  memory: "64Mi"
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 1

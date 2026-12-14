@@ -1,0 +1,47 @@
+groups:
+  - name: cats-vs-dogs-alerts
+    interval: 15s
+    rules:
+      # Availability: Prometheus cannot scrape the app (container stopped / crashed / unreachable)
+      - alert: AppDown
+        expr: up{job="cats-vs-dogs"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          team: ops
+        annotations:
+          summary: "Cats vs Dogs application is DOWN"
+          description: "Prometheus has failed to scrape {{ $labels.instance }} for more than 1 minute."
+
+      # Resource threshold: application CPU (from the Node.js prom-client exporter)
+      - alert: AppHighCpuUsage
+        expr: rate(process_cpu_seconds_total{job="cats-vs-dogs"}[1m]) * 100 > 80
+        for: 1m
+        labels:
+          severity: warning
+          team: ops
+        annotations:
+          summary: "Cats vs Dogs CPU usage above 80%"
+          description: "CPU usage is {{ $value | printf \"%.1f\" }}% on {{ $labels.instance }}."
+
+      # Resource threshold: application memory (resident set size)
+      - alert: AppHighMemoryUsage
+        expr: process_resident_memory_bytes{job="cats-vs-dogs"} > 200 * 1024 * 1024
+        for: 1m
+        labels:
+          severity: warning
+          team: ops
+        annotations:
+          summary: "Cats vs Dogs memory usage above 200 MiB"
+          description: "Resident memory is {{ $value | humanize1024 }}B on {{ $labels.instance }}."
+
+      # Resource threshold: host memory (from node-exporter)
+      - alert: HostHighMemoryUsage
+        expr: (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) * 100 > 85
+        for: 2m
+        labels:
+          severity: warning
+          team: ops
+        annotations:
+          summary: "Host memory usage above 85%"
+          description: "Host memory usage is {{ $value | printf \"%.1f\" }}%."

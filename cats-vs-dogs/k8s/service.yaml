@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: cats-vs-dogs-svc
+  namespace: default
+  labels:
+    app: cats-vs-dogs
+spec:
+  selector:
+    app: cats-vs-dogs
+  type: NodePort
+  ports:
+    - name: http
+      protocol: TCP
+      port: 80
+      targetPort: 3000
+      nodePort: 31200

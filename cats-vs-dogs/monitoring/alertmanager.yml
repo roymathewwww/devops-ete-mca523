@@ -1,0 +1,24 @@
+global:
+  resolve_timeout: 1m
+
+route:
+  receiver: ops-team
+  group_by: ['alertname', 'severity']
+  group_wait: 10s
+  group_interval: 30s
+  repeat_interval: 1h
+
+receivers:
+  # The operations team is notified through a webhook (alert-webhook service in docker-compose).
+  - name: ops-team
+    webhook_configs:
+      - url: 'http://alertwebhook:5001/alert'
+        send_resolved: true
+
+inhibit_rules:
+  # A critical alert silences the matching warning alert for the same instance
+  - source_match:
+      severity: critical
+    target_match:
+      severity: warning
+    equal: ['instance']

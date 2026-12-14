@@ -1,0 +1,38 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: cats-vs-dogs-db-init
+  namespace: default
+  labels:
+    app: cats-vs-dogs
+    task: db-init
+spec:
+  backoffLimit: 3
+  template:
+    metadata:
+      labels:
+        app: cats-vs-dogs
+        task: db-init
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: db-init
+          image: busybox:1.35
+          command:
+            - /bin/sh
+            - -c
+            - |
+              echo "=== Cats vs Dogs DB Initialization Job ==="
+              echo "Timestamp: $(date)"
+              echo "Initializing vote counters..."
+              echo "cats=0" > /tmp/votes.txt
+              echo "dogs=0" >> /tmp/votes.txt
+              echo "Vote database initialized successfully!"
+              echo "Job completed at: $(date)"
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "32Mi"
+            limits:
+              cpu: "100m"
+              memory: "64Mi"

@@ -1,0 +1,144 @@
+name: Cats vs Dogs CI/CD Pipeline
+
+# Trigger: runs automatically on every push to main that touches the Cats vs Dogs project
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'cats-vs-dogs/**'
+      - '.github/workflows/cats-vs-dogs-cicd.yml'
+  workflow_dispatch:
+
+env:
+  IMAGE: roymathewwww/cats-vs-dogs
+  APP_DIR: cats-vs-dogs/app
+  DEPLOYMENT: cats-vs-dogs
+  CONTAINER: cats-vs-dogs
+
+jobs:
+  # ---------------------------------------------------------------- Stage 1
+  build:
+    name: Stage 1 - Build application and Docker image
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      tag: ${{ steps.meta.outputs.tag }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Compute version and image tag
+        id: meta
+        run: |
+          VERSION=$(node -p "require('./${APP_DIR}/package.json').version")
+          TAG="v${VERSION}-${GITHUB_SHA::7}"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "Version: ${VERSION}   Image tag: ${TAG}"
+
+      - name: Install dependencies and check the application builds
+        working-directory: ${{ env.APP_DIR }}
+        run: |
+          npm ci
+          node --check server.js
+          echo "Application build check passed"
+
+      - name: Build Docker image
+        run: |
+          docker build --build-arg APP_VERSION=${{ steps.meta.outputs.version }} \
+            -t ${IMAGE}:${{ steps.meta.outputs.tag }} ${APP_DIR}
+          docker image ls ${IMAGE}
+
+  # ---------------------------------------------------------------- Stage 2
+  test:
+    name: Stage 2 - Automated tests
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Run API tests against the source
+        working-directory: ${{ env.APP_DIR }}
+        run: |
+          npm ci
+          node server.js &
+          for i in $(seq 1 20); do curl -sf http://localhost:3000/health && break; sleep 1; done
+          node test.js
+
+      - name: Run the same tests inside the built container image
+        run: |
+          docker build -q --build-arg APP_VERSION=${{ needs.build.outputs.version }} \
+            -t ${IMAGE}:${{ needs.build.outputs.tag }} ${APP_DIR}
+          NAME=cvd-test-${GITHUB_RUN_ID}
+          docker run -d --name $NAME ${IMAGE}:${{ needs.build.outputs.tag }}
+          for i in $(seq 1 20); do docker exec $NAME wget -qO- http://localhost:3000/health && break; sleep 1; done
+          echo
+          docker exec $NAME node test.js
+          docker rm -f $NAME
+
+  # ---------------------------------------------------------------- Stage 3
+  publish:
+    name: Stage 3 - Publish image to Docker Hub
+    runs-on: ubuntu-latest
+    needs: [build, test]
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Log in to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Build, tag and push image
+        run: |
+          VERSION=${{ needs.build.outputs.version }}
+          TAG=${{ needs.build.outputs.tag }}
+          docker build --build-arg APP_VERSION=${VERSION} -t ${IMAGE}:${TAG} ${APP_DIR}
+          docker tag ${IMAGE}:${TAG} ${IMAGE}:v${VERSION}
+          docker tag ${IMAGE}:${TAG} ${IMAGE}:latest
+          docker push ${IMAGE}:${TAG}
+          docker push ${IMAGE}:v${VERSION}
+          docker push ${IMAGE}:latest
+          echo "Published ${IMAGE}:${TAG}, ${IMAGE}:v${VERSION}, ${IMAGE}:latest"
+
+  # ---------------------------------------------------------------- Stage 4
+  deploy:
+    name: Stage 4 - Deploy to Kubernetes
+    runs-on: ubuntu-latest
+    needs: [build, publish]
+    steps:
+      - name: Set up kubectl
+        uses: azure/setup-kubectl@v4
+
+      - name: Configure cluster access
+        run: |
+          mkdir -p $HOME/.kube
+          echo "${{ secrets.KUBE_CONFIG }}" | base64 -d > $HOME/.kube/config
+          kubectl get nodes
+
+      - name: Rolling update to the new image
+        run: |
+          TAG=${{ needs.build.outputs.tag }}
+          kubectl set image deployment/${DEPLOYMENT} ${CONTAINER}=${IMAGE}:${TAG}
+          kubectl annotate deployment/${DEPLOYMENT} kubernetes.io/change-cause="CI/CD pipeline: ${IMAGE}:${TAG}" --overwrite
+          kubectl rollout status deployment/${DEPLOYMENT} --timeout=180s
+
+      - name: Verify the updated application is running
+        run: |
+          kubectl get deployment ${DEPLOYMENT} -o wide
+          kubectl get pods -l app=${DEPLOYMENT} -o wide
+          kubectl rollout history deployment/${DEPLOYMENT}
+          kubectl exec deploy/${DEPLOYMENT} -- wget -qO- http://localhost:3000/health
