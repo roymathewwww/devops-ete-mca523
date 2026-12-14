@@ -8,7 +8,7 @@ volumes:
 
 services:
   app:
-    image: roymathewwww/devops-nodejs-app:v1.0.0
+    image: roymathewwww/devops-nodejs-app:v1.1.0
     container_name: devops-nodejs-app
     build:
       context: .

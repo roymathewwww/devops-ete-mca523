@@ -42,7 +42,7 @@ app.get('/', (req, res) => {
 <body>
   <h1>🚀 DevOps Node.js App <span class="badge">v${APP_VERSION}</span></h1>
   <div class="card">
-    <h2>Item Manager</h2>
+    <h2>Item Manager <span class="badge" id="count">0 items</span></h2>
     <input id="item" placeholder="Enter item name..." />
     <button onclick="addItem()">Add Item</button>
     <ul id="items"></ul>
@@ -59,6 +59,7 @@ app.get('/', (req, res) => {
       const r = await fetch('/api/items');
       const data = await r.json();
       document.getElementById('items').innerHTML = data.map(i => '<li>• ' + i.name + '</li>').join('');
+      document.getElementById('count').textContent = data.length + ' item' + (data.length === 1 ? '' : 's');
     }
     async function addItem() {
       const name = document.getElementById('item').value;
@@ -89,6 +90,10 @@ app.post('/api/items', async (req, res) => {
   const item = { _id: String(Date.now()), name, created: new Date() };
   memoryItems.push(item);
   res.status(201).json(item);
+});
+
+app.get('/api/items/count', async (req, res) => {
+  res.json({ count: dbConnected ? await Item.countDocuments() : memoryItems.length });
 });
 
 app.get('/health', (req, res) => res.json({
