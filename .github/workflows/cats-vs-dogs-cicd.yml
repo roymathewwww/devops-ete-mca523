@@ -78,10 +78,11 @@ jobs:
 
       - name: Run the same tests inside the built container image
         run: |
-          docker build -q --build-arg APP_VERSION=${{ needs.build.outputs.version }} \
-            -t ${IMAGE}:${{ needs.build.outputs.tag }} ${APP_DIR}
+          TAG=${{ needs.build.outputs.tag || 'ci-test' }}
+          docker build -q --build-arg APP_VERSION=${{ needs.build.outputs.version || '0.0.0-test' }} \
+            -t ${IMAGE}:$TAG ${APP_DIR}
           NAME=cvd-test-${GITHUB_RUN_ID}
-          docker run -d --name $NAME ${IMAGE}:${{ needs.build.outputs.tag }}
+          docker run -d --name $NAME ${IMAGE}:$TAG
           for i in $(seq 1 20); do docker exec $NAME wget -qO- http://localhost:3000/health && break; sleep 1; done
           echo
           docker exec $NAME node test.js
