@@ -3,7 +3,7 @@ const os = require('os');
 const client = require('prom-client');
 const app = express();
 const PORT = process.env.PORT || 3000;
-const APP_VERSION = process.env.APP_VERSION || '2.0.0';
+const APP_VERSION = process.env.APP_VERSION || '2.1.0';
 const DB_HOST = process.env.DB_HOST || 'localhost';
 const ENVIRONMENT = process.env.ENVIRONMENT || 'development';
 const LOG_LEVEL = process.env.LOG_LEVEL || 'info';
@@ -46,6 +46,7 @@ app.get('/', (req, res) => {
     .card h2 { font-size: 1.5rem; margin: 1rem 0; }
     .card .count { font-size: 2rem; font-weight: bold; color: #60a5fa; margin-bottom: 1rem; }
     button { background: linear-gradient(135deg, #3b82f6, #8b5cf6); color: white; border: none; padding: 0.8rem 2rem; border-radius: 50px; font-size: 1rem; cursor: pointer; width: 100%; font-weight: 600; }
+    .total { margin-top: 1.5rem; font-size: 1.3rem; color: #fbbf24; font-weight: 600; }
     .info { margin-top: 2rem; color: #94a3b8; font-size: 1rem; text-align: center; line-height: 1.8; }
     .info b { color: #e2e8f0; }
   </style>
@@ -67,6 +68,7 @@ app.get('/', (req, res) => {
       <button onclick="vote('dogs')">Vote Dogs!</button>
     </div>
   </div>
+  <p class="total">Total votes: <span id="total">${votes.cats + votes.dogs}</span></p>
   <p class="info">Version: <b>${APP_VERSION}</b> &nbsp;|&nbsp; Served by pod: <b>${os.hostname()}</b><br>
   Environment: <b>${ENVIRONMENT}</b> &nbsp;|&nbsp; DB host: <b>${DB_HOST}</b> &nbsp;|&nbsp; Log level: <b>${LOG_LEVEL}</b></p>
   <script>
@@ -75,6 +77,7 @@ app.get('/', (req, res) => {
       const data = await r.json();
       document.getElementById('cats').textContent = data.cats;
       document.getElementById('dogs').textContent = data.dogs;
+      document.getElementById('total').textContent = data.cats + data.dogs;
     }
   </script>
 </body>
