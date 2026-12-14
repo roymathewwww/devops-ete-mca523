@@ -39,6 +39,11 @@ async function runTests() {
     const d = JSON.parse(r.body); if (d.name !== 'test-item') throw new Error('Wrong name');
   });
 
+  await test('GET /api/items/count returns a number', async () => {
+    const r = await req('/api/items/count');
+    const d = JSON.parse(r.body); if (typeof d.count !== 'number') throw new Error('No count');
+  });
+
   console.log(`\n=== Results: ${pass} passed, ${fail} failed ===`);
   if (fail > 0) process.exit(1);
 }
